@@ -346,13 +346,12 @@ function compSeries(t,c){ // [time, value]; hue is unwrapped continuously from t
   const st=trialStart(t);if(!st)return[];let prev=hslOf(st)[0];
   return t.readings.map(r=>{let v=hslOf(r.rgb)[c];if(c===0){v=nearHue(v,prev);prev=v}return[r.t,v]})}
 function autoComp(trials){let best=1,bv=-1;
-  if(exp&&exp.cal&&exp.cal.length>=3){ // calibrated: the component whose curve best returns each trial's typed [A]0 from its Blank colour
-    let cb=-1,cv=Infinity;for(let c=0;c<3;c++){const P=calPts(c);if(!P)continue;
-      const chk=trials.filter(t=>t.A>0&&trialStart(t));let err;
-      if(chk.length){err=chk.reduce((s,t)=>{const y=trialPts(Object.assign({},t,{readings:[{t:0,rgb:trialStart(t)}]}),c,'cal')[0][1];return s+Math.abs(y-t.A)/t.A},0)/chk.length}
-      else err=0;
-      {const L=linreg(P);err+=0.5*(L?1-L.r2:1)} // tie-break: the most even (linear) calibration
-      if(err<cv){cv=err;cb=c}}if(cb>=0)return cb}
+  if(exp&&exp.cal&&exp.cal.length>=3){ // calibrated: the component giving the cleanest kinetics (mean best integrated-law R2), less any miss on the trials' typed [A]0
+    let cb=-1,cv=-Infinity;for(let c=0;c<3;c++){const P=calPts(c);if(!P)continue;let sc;
+      const run=trials.filter(t=>t.readings.length>4&&t.A>0);
+      if(run.length){sc=run.reduce((s,t)=>{const a=analyzeTrial(t,c,'cal');const y0=trialPts(t,c,'cal')[0][1];return s+(a.best?a.best.lr.r2:0)-Math.abs(y0-t.A)/t.A},0)/run.length}
+      else{const L=linreg(P);sc=L?L.r2:0}
+      if(sc>cv){cv=sc;cb=c}}if(cb>=0)return cb}
   for(let c=0;c<3;c++){let sum=0;trials.forEach(t=>{const s0=startVal(t,c);if(s0==null)return;const e=endVal(t,c);let d;
       if(e!=null)d=Math.abs(e-s0);else{const P=compSeries(t,c);d=P.length?Math.abs(P[P.length-1][1]-s0):0}sum+=d/SCALE[c]});
     if(sum>bv){bv=sum;best=c}}return best}
@@ -584,7 +583,7 @@ function drawLiveChart(){if(!exp)return;const tr=exp.trials.filter(t=>t.readings
 function linreg(P){const n=P.length;if(n<2)return null;let sx=0,sy=0,sxx=0,sxy=0,syy=0;P.forEach(([x,y])=>{sx+=x;sy+=y;sxx+=x*x;sxy+=x*y;syy+=y*y});
   const d=n*sxx-sx*sx;if(!d)return null;const m=(n*sxy-sx*sy)/d,b=(sy-m*sx)/n;const ssr=P.reduce((s,[x,y])=>s+(y-(m*x+b))**2,0),sst=syy-sy*sy/n;
   return{m,b,r2:sst>0?1-ssr/sst:1,n}}
-function analyzeTrial(t,c,mode){const conc=mode!=='raw';
+function analyzeTrial(t,c,mode,forceOrder){const conc=mode!=='raw';
   const P=trialPts(t,c,mode);if(P.length<2)return{};
   const T=P[P.length-1][0];let init=P.filter(p=>p[0]<=Math.max(T*0.2,P[Math.min(3,P.length-1)][0]));if(init.length<3)init=P.slice(0,Math.min(3,P.length));
   const lr=linreg(init);if(!lr)return{};
@@ -592,14 +591,20 @@ function analyzeTrial(t,c,mode){const conc=mode!=='raw';
   let win=P.filter(p=>p[0]<=P[0][0]+0.3*(T-P[0][0]));if(win.length<5)win=P.slice(0,Math.min(5,P.length));
   const q=win.length>=5?quadfit(win):null;
   if(q&&isFinite(q.s0)){lr.m=q.s0;lr.b=q.a0;lr.r2=q.r2;init=win}
-  const rate=Math.abs(lr.m);
+  let rate=Math.abs(lr.m);
   const raw=compSeries(t,c);const dir=raw.length>1&&raw[raw.length-1][1]<raw[0][1]?'falls':'rises';
   let fits=[],best=null;
   if(conc){const pos=P.filter(p=>p[1]>Math.max(P[0][1],1e-12)*0.02);
     const z=linreg(pos),f=linreg(pos.map(p=>[p[0],Math.log(p[1])])),s=linreg(pos.map(p=>[p[0],1/p[1]]));
     fits=[{order:0,lr:z,k:z&&-z.m},{order:1,lr:f,k:f&&-f.m},{order:2,lr:s,k:s&&s.m}].filter(o=>o.lr);
-    best=fits.length?fits.reduce((a,b)=>(b.lr.r2>a.lr.r2?b:a),fits[0]):null}
-  return{rate,dir,r2init:lr.r2,fits,best,
+    best=fits.length?(forceOrder!=null&&fits.find(f=>f.order===forceOrder))||fits.reduce((a,b)=>(b.lr.r2>a.lr.r2?b:a),fits[0]):null}
+  let method='slope';
+  if(best&&best.lr.r2>=0.95&&best.k>0){ // initial rate from the best integrated rate law over the whole run (uses every reading)
+    const A0=best.order===0?null:(best.order===1?Math.exp(best.lr.b):1/best.lr.b);
+    const r0=best.order===0?best.k:best.order===1?best.k*A0:best.k*A0*A0;
+    if(isFinite(r0)&&r0>0){rate=r0;method='integrated';const x0=P[0][0],x1=P[P.length-1][0]*0.3;
+      const y0=best.order===0?best.lr.b:A0;init=[[x0,y0],[x1,y0-r0*(x1-x0)]];lr.m=-r0;lr.b=y0+r0*x0;lr.r2=best.lr.r2}}
+  return{rate,method,dir,r2init:lr.r2,fits,best,
     fitLine:[[init[0][0],lr.m*init[0][0]+lr.b],[init[init.length-1][0],lr.m*init[init.length-1][0]+lr.b]]}}
 function quadfit(P){ // y = a0 + a1 x + a2 x^2 about x0, returns slope and intercept at x0
   const x0=P[0][0];let S=[0,0,0,0,0],Ty=[0,0,0];P.forEach(([x,y])=>{const u=x-x0;let p=1;for(let k=0;k<5;k++){S[k]+=p;if(k<3)Ty[k]+=p*y;p*=u}});
@@ -628,14 +633,16 @@ function renderAnalysis(){
   if(!exp)return;
   const sel=$('anChannel').value;const trials=exp.trials.filter(t=>t.readings.length>1);const ch=compFor(sel,trials);const mode=modeFor(trials,ch),conc=mode!=='raw';
   $('anTitle').textContent=conc?'[A] remaining vs time':'Change in '+COMP[ch]+' vs time';
-  drawChart($('anChart'),seriesFor(trials,ch,mode,true),{ylab:yLabel(ch,mode),legend:true});
   const unit=conc?'M/s':CU[ch]+'/s';
-  const rows=trials.map(t=>Object.assign({n:t.n,A:t.A,B:t.B},analyzeTrial(t,ch,mode)));
+  let common=null;if(conc){const pre=trials.map(t=>analyzeTrial(t,ch,mode));const m=[0,1,2].map(o=>{const v=pre.map(a=>((a.fits||[]).find(f=>f.order===o)||{lr:{r2:-1}}).lr.r2);return v.reduce((x,y)=>x+y,0)/v.length});
+    common=m.indexOf(Math.max(...m))} // one integrated order for every trial
+  const rows=trials.map(t=>Object.assign({n:t.n,A:t.A,B:t.B},analyzeTrial(t,ch,mode,common)));
+  drawChart($('anChart'),trials.map((t,i)=>({name:'Trial '+t.n,pts:trialPts(t,ch,mode),color:COLORS[(t.n-1)%COLORS.length],fit:rows[i].fitLine})),{ylab:yLabel(ch,mode),legend:true});
   $('tRates').innerHTML='<table><tr><th>Trial</th><th>Rate ('+unit+')</th><th>[A]</th><th>[B]</th><th>R²</th></tr>'+
     rows.map(r=>`<tr><td>Trial ${r.n}</td><td>${fmt(r.rate,4)}</td><td>${fmt(r.A)}</td><td>${fmt(r.B)}</td><td>${fmt(r.r2init,3)}</td></tr>`).join('')+'</table>'+
     '<p class="hint" style="margin:8px 0 0">Measured: <b>'+COMP[ch]+'</b> ('+[...new Set(rows.map(r=>r.dir))].join(' / ')+' during the run). '+
-    (mode==='cal'?'Converted to [A] with the calibration curve ('+exp.cal.length+' standards). ':mode==='conc'?'Converted to [A] by straight-line scaling between each trial\u2019s Blank and the End colour; this assumes the colour changes in proportion to [A]. For accurate orders in A, read calibration standards. ':'No End colour, so rates are the change in '+COMP[ch]+' per second; orders are still valid, k is in signal units. Take an End colour for mol/L. ')+
-    'Initial rate = |slope| at t = 0 from a quadratic fit over the first 30% of the run (dashed lines).</p>';
+    (mode==='cal'?'Converted to [A] with the calibration curve ('+exp.cal.length+' standards). ':mode==='conc'?'Converted to [A] by straight-line scaling between each trial\u2019s Blank and the End colour; this assumes the colour changes in proportion to [A]. For accurate orders in A, read calibration standards. ':'No standards and no End colour, so rates are the change in '+COMP[ch]+' per second. Colour does not change in proportion to [A], so these orders are rough only; read calibration standards for reliable results. ')+
+    (rows.some(r=>r.method==='integrated')?'Initial rate = k<sub>obs</sub>[A]<sub>0</sub><sup>n</sup> from the best integrated rate law fitted to the whole run (dashed tangent at t = 0); trials without a good fit use the slope at t = 0 of a quadratic over the first 30%.':'Initial rate = |slope| at t = 0 from a quadratic fit over the first 30% of the run (dashed lines).')+'</p>';
   const r1=rows[0];
   $('tRatios').innerHTML=rows.length<2?'<p class="hint">Run a second trial to compare rates.</p>':
     '<table><tr><th>Ratio</th><th>Rate</th><th>[A]</th><th>[B]</th></tr>'+rows.slice(1).map(r=>`<tr><td>${r.n}/${r1.n}</td><td>${fmt(r.rate/r1.rate,2)}</td><td>${fmt(r.A/r1.A,2)}</td><td>${fmt(r.B/r1.B,2)}</td></tr>`).join('')+'</table>';
@@ -649,9 +656,9 @@ function renderAnalysis(){
    <tr><td>Rate law</td><td>${o.mr!=null&&o.nr!=null?`rate = k[A]<sup>${fmt(o.mr,1)}</sup>[B]<sup>${fmt(o.nr,1)}</sup>`:'–'}</td></tr>
    <tr><td>Rate constant k</td><td class="big-num">${o.k==null?'–':fmt(o.k,4)}</td></tr>
    ${o.k!=null?`<tr><td colspan="2" class="hint" style="text-align:right">${kUnits}${o.ksd!=null?' &nbsp; (SD '+fmt(o.ksd,3)+', n = '+rows.length+')':''}</td></tr>`:''}
-  </table><p class="hint" style="margin:8px 0 0">Orders come from the method of initial rates, order = ln(rate ratio) / ln(concentration ratio), rounded to the nearest whole number (raw values listed under each order). k is the mean of rate / ([A]<sup>m</sup>[B]<sup>n</sup>) over all trials.</p>`;
+  </table>${mode!=='cal'?'<p class="hint" style="margin:8px 0 0;color:var(--warn)">No calibration standards: these orders and k are approximate. Read 3 to 6 standards for reliable values.</p>':''}<p class="hint" style="margin:8px 0 0">Orders come from the method of initial rates, order = ln(rate ratio) / ln(concentration ratio), rounded to the nearest whole number (raw values listed under each order). k is the mean of rate / ([A]<sup>m</sup>[B]<sup>n</sup>) over all trials.</p>`;
   $('tFits').innerHTML=!conc?'<p class="hint">Read calibration standards (or take an End colour) to convert colour to [A] and fit the integrated rate laws.</p>':
-    '<table><tr><th>Trial</th><th>0th R²</th><th>1st R²</th><th>2nd R²</th><th>Best</th><th>k<sub>obs</sub></th></tr>'+
+    '<table><tr><th>Trial</th><th>0th R²</th><th>1st R²</th><th>2nd R²</th><th>Used</th><th>k<sub>obs</sub></th></tr>'+
     rows.map(r=>{const g=o2=>{const f=(r.fits||[]).find(x=>x.order===o2);return f?fmt(f.lr.r2,3):'–'};return `<tr><td>Trial ${r.n}</td><td>${g(0)}</td><td>${g(1)}</td><td>${g(2)}</td><td>${r.best?r.best.order:'–'}</td><td>${r.best?fmt(r.best.k,4):'–'}</td></tr>`}).join('')+'</table>'+
     '<p class="hint" style="margin:8px 0 0">Linear fits of [A] vs t (zero order), ln[A] vs t (first order, k<sub>obs</sub> in s<sup>−1</sup>) and 1/[A] vs t (second order). The highest R² shows the order in the dye; with excess bleach, k<sub>obs</sub> is the pseudo-first-order constant.</p>';
 }
@@ -717,7 +724,7 @@ $('bDemoTour').onclick=async()=>{
     await new Promise(r=>setTimeout(r,400));await $('bBlank').onclick();
     // fast-forward: simulate readings instantly so the demo takes seconds, not minutes
     const t=curTrial();t.A=plan[i][0];t.B=plan[i][1];t.source='demo';demoState.start=0;
-    for(let s=0;s<=settings.duration;s+=settings.interval)t.readings.push({t:s,rgb:demoRGB(s).map(v=>+v.toFixed(2))});
+    for(let s=0;s<=settings.duration;s+=settings.interval)t.readings.push({t:s,rgb:demoRGB(s).map(v=>Math.round(v))}); // whole numbers, as the camera picture gives
     t.done=true;demoState.start=null;persist();updateTrialUI();beep(520,.2);
     await new Promise(r=>setTimeout(r,600));
   }
