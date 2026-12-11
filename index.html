@@ -118,12 +118,14 @@ th{color:var(--muted);font-weight:600;border-bottom:1px solid rgba(155,92,255,.3
         <li>Mount the phone face down above the beaker so the rear camera looks straight into the solution. Keep the lighting steady and put a white sheet under the beaker.</li>
         <li>In <b>Settings</b>, choose the time per reading and the run duration.</li>
         <li>Open <b>New Experiment</b>. Tap the picture to place the cyan target circle over the solution; drag the slider to size it.</li>
-        <li>Fill the beaker with water only and press <b>Zero</b>. This records the blank colour (I&#8320;).</li>
-        <li>Add the dye, type the starting concentrations [A] and [B] for this trial, add the second reagent (for example bleach) and press <b>Start</b> at the moment of mixing.</li>
+        <li>Put water over the same paper (white or red) and press <b>End</b>. This records the colour once the dye is gone; it is used for every trial.</li>
+        <li>For accurate concentrations, read 3 to 6 dye standards of known [A] over the same paper (type the concentration, press <b>Read</b>). The app builds a calibration curve of the measured colour against [A].</li>
+        <li>Add the dye, type [A] and [B] for this trial and press <b>Blank</b>. This records the starting colour of this trial.</li>
+        <li>Add the bleach and press <b>Start</b> at the moment of mixing.</li>
         <li>When the run ends, press <b>New Trial</b>, change one concentration at a time and repeat.</li>
         <li>Press <b>Analyze</b> to see absorbance against time, initial rates, rate ratios, reaction orders and the rate constant, then <b>Save</b>.</li>
       </ol>
-      <p class="hint">Absorbance is calculated from the camera colour as A = &minus;log&#8321;&#8320;(I/I&#8320;) in the red, green or blue channel. A blue dye absorbs red light, so its fading shows in the red channel; a red dye shows in the green channel. The play button runs a simulated three-trial experiment so the whole app can be tried without a beaker.</p>
+      <p class="hint">The camera colour is read as hue, saturation and lightness (HSL). Progress is measured from each trial's Blank colour towards the End colour, so it works whether the value rises or falls: blue dye fading over white paper loses saturation and gains lightness; blue dye fading over red paper shifts its hue from purple towards red. With calibration standards, each reading is converted to [A] through the standard curve; with only an End colour, it is scaled as [A] = [A]&#8320; &times; (X &minus; X<sub>end</sub>) / (X<sub>blank</sub> &minus; X<sub>end</sub>). The play button runs a simulated three-trial experiment.</p>
     </div>
     <div class="row"><button class="btn" data-go="home">Home</button><button class="btn" id="bTutExp">Experiment</button></div>
   </section>
@@ -135,15 +137,15 @@ th{color:var(--muted);font-weight:600;border-bottom:1px solid rgba(155,92,255,.3
       <select id="setInterval"><option value="0.5">0.5 s</option><option value="1">1 s</option><option value="2">2 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option></select></div>
     <div class="set"><label>Duration</label>
       <select id="setDuration"><option value="30">30 s</option><option value="60">60 s</option><option value="120">120 s</option><option value="180">180 s</option><option value="300">5 min</option><option value="600">10 min</option><option value="1200">20 min</option><option value="0">Until Stop</option></select></div>
-    <div class="set"><label>Colour channel</label>
-      <select id="setChannel"><option value="auto">Auto (strongest)</option><option value="0">Red (blue / green dyes)</option><option value="1">Green (red / purple dyes)</option><option value="2">Blue (yellow / orange dyes)</option></select></div>
+    <div class="set"><label>Measure (HSL)</label>
+      <select id="setMeasure"><option value="auto">Auto (largest change)</option><option value="0">Hue</option><option value="1">Saturation</option><option value="2">Lightness</option></select></div>
     <div class="set"><label>Input source</label>
       <select id="setSource"><option value="camera">Live camera</option><option value="video">Recorded video file</option><option value="demo">Demo simulation</option></select></div>
-    <div class="set"><label>&epsilon;&middot;b for the dye (L/mol)</label>
-      <input type="number" id="setEps" min="0" step="any" placeholder="optional"></div>
+    <div class="set"><label>Demo paper colour</label>
+      <select id="setPaper"><option value="white">White</option><option value="red">Red</option></select></div>
     <div class="set"><label>Sound notifications</label><label class="toggle"><input type="checkbox" id="setSound"><span></span></label></div>
     <div class="set"><label>Save location</label><span class="hint">Device Downloads / Share</span></div>
-    <p class="hint" style="margin:0 4px">With &epsilon;&middot;b entered, rates are reported in mol L&#8315;&#185; s&#8315;&#185; (Beer&ndash;Lambert, A = &epsilon;bc); without it they are in absorbance units per second.</p>
+    <p class="hint" style="margin:0 4px">The colour is read as hue (&deg;), saturation (%) and lightness (%). Auto follows the one that changes most between the Blank and End colours, whether it rises or falls.</p>
     <button class="btn fill" id="bSaveSettings">SAVE SETTINGS</button>
     <button class="btn" id="bSetBack">BACK</button>
   </section>
@@ -155,13 +157,13 @@ th{color:var(--muted);font-weight:600;border-bottom:1px solid rgba(155,92,255,.3
       <div><span class="lab">[A] mol/L (dye)</span><input type="number" id="inA" step="any" min="0" value="0.10"></div>
       <div><span class="lab">[B] mol/L (bleach)</span><input type="number" id="inB" step="any" min="0" value="0.20"></div>
     </div>
-    <div class="row3"><button class="btn" id="bZero">Zero</button><button class="btn cyan" id="bStart">Start</button><button class="btn fill" id="bStop">Stop</button></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"><button class="btn" id="bBlank">Blank</button><button class="btn" id="bEnd">End</button><button class="btn cyan" id="bStart">Start</button><button class="btn fill" id="bStop">Stop</button></div>
     <div class="scope" id="scope">
       <video id="vid" playsinline muted></video>
       <canvas class="view" id="demoView"></canvas>
       <canvas class="overlay" id="ov"></canvas>
       <div class="hud l" style="top:10px" id="hTrial">TRIAL 1</div>
-      <div class="hud l" style="top:50%;transform:translateY(-50%);line-height:1.5"><span id="hAbs">A = &ndash;</span><br><span id="hHue">Hue &ndash;</span><br><span id="hInt">Intensity &ndash;</span></div>
+      <div class="hud l" style="top:50%;transform:translateY(-50%);line-height:1.5"><span id="hHSL">H &ndash; S &ndash; L &ndash;</span><br><span id="hProg">Press Blank</span><br><span id="hMeas">Measuring &ndash;</span></div>
       <div class="hud" style="left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:center;gap:6px"><span id="sw" style="width:16px;height:16px;border-radius:50%;border:1px solid #fff;display:inline-block"></span><span id="liveRGB">RGB &ndash;</span></div>
       <div class="hud l" style="bottom:10px" id="hTime">0 secs</div>
       <div class="hud r" style="top:10px"><span class="st act" id="stReady">READY</span></div>
@@ -170,6 +172,13 @@ th{color:var(--muted);font-weight:600;border-bottom:1px solid rgba(155,92,255,.3
     </div>
     <div class="live"><span>Target size <input type="range" id="roiSize" min="0.05" max="0.45" step="0.01" style="vertical-align:middle;width:110px"></span>
       <span class="hint">Tap the picture to move the target</span></div>
+    <div class="panel" style="padding:12px">
+      <p class="sec" style="margin-bottom:6px">Calibration standards (dye only, same paper)</p>
+      <div style="display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center">
+        <input type="number" id="inStd" step="any" min="0" placeholder="[A] of standard, mol/L" style="width:100%;background:#0e0b2c;color:var(--text);border:1px solid #4b3d99;border-radius:10px;padding:9px;font-size:15px">
+        <button class="btn mini" id="bStd" style="min-height:38px">Read</button><button class="btn mini" id="bStdClear" style="min-height:38px">Clear</button></div>
+      <div id="stdList" class="hint" style="margin-top:6px">No standards yet. Read 3 or more (include 0 M = water) to convert colour to [A].</div>
+    </div>
     <input type="file" id="vidFile" accept="video/*" style="display:none">
     <button class="btn" id="bLoadVid" style="display:none">Choose recorded video</button>
     <canvas class="chart" id="liveChart" style="height:150px"></canvas>
@@ -181,15 +190,15 @@ th{color:var(--muted);font-weight:600;border-bottom:1px solid rgba(155,92,255,.3
   <section class="screen" id="s-analyze">
     <div class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-        <span class="sec" style="margin:0">Absorbance vs time</span>
-        <select id="anChannel" class="chip" style="color:var(--text);min-height:36px;padding:6px 12px;font-size:14px"><option value="auto">Auto</option><option value="0">Red ch.</option><option value="1">Green ch.</option><option value="2">Blue ch.</option></select>
+        <span class="sec" style="margin:0" id="anTitle">Colour change vs time</span>
+        <select id="anChannel" class="chip" style="color:var(--text);min-height:36px;padding:6px 12px;font-size:14px"><option value="auto">Auto</option><option value="0">Hue</option><option value="1">Saturation</option><option value="2">Lightness</option></select>
       </div>
       <canvas class="chart" id="anChart"></canvas>
     </div>
     <div class="panel"><p class="sec">Initial rates</p><div id="tRates"></div></div>
     <div class="panel"><p class="sec">Rate ratios (vs Trial 1)</p><div id="tRatios"></div></div>
     <div class="panel"><p class="sec">Reaction orders and rate constant</p><div id="tOrders"></div></div>
-    <div class="panel"><p class="sec">Integrated rate law fit (dye, each trial)</p><div id="tFits"></div></div>
+    <div class="panel"><p class="sec">Integrated rate law fit ([A], each trial)</p><div id="tFits"></div></div>
     <div class="row3"><button class="btn" id="bAnHome">Home</button><button class="btn" id="bAnTrial">New Trial</button><button class="btn fill" data-go="save">Save</button></div>
   </section>
 
@@ -260,11 +269,11 @@ try{
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const CH=['Red','Green','Blue'];
+const COMP=['Hue','Saturation','Lightness'],CU=['\u00b0','%','%'],SCALE=[180,100,100];
 const LS_SET='kinetica.settings', LS_EXP='kinetica.experiments';
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
-const settings=Object.assign({interval:2,duration:60,channel:'auto',source:'camera',eps:0,sound:true,roi:0.16},lsGet(LS_SET,{}));
+const settings=Object.assign({interval:2,duration:60,measure:'auto',source:'camera',paper:'white',sound:true,roi:0.16},lsGet(LS_SET,{}));
 let memExps=lsGet(LS_EXP,[]);
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2600)}
 
@@ -291,13 +300,13 @@ document.querySelectorAll('#s-home [data-go=settings]').forEach(b=>b.onclick=()=
 /* ---------- settings ---------- */
 function loadSettingsUI(){
   $('setInterval').value=String(settings.interval);$('setDuration').value=String(settings.duration);
-  $('setChannel').value=String(settings.channel);$('setSource').value=settings.source;
-  $('setEps').value=settings.eps||'';$('setSound').checked=!!settings.sound;
+  $('setMeasure').value=String(settings.measure);$('setSource').value=settings.source;
+  $('setPaper').value=settings.paper||'white';$('setSound').checked=!!settings.sound;
 }
 $('bSaveSettings').onclick=()=>{
   settings.interval=+$('setInterval').value;settings.duration=+$('setDuration').value;
-  settings.channel=$('setChannel').value;settings.source=$('setSource').value;
-  settings.eps=+$('setEps').value||0;settings.sound=$('setSound').checked;
+  settings.measure=$('setMeasure').value;settings.source=$('setSource').value;
+  settings.paper=$('setPaper').value;settings.sound=$('setSound').checked;
   lsSet(LS_SET,settings);toast('Settings saved');go(settingsReturn);
 };
 
@@ -325,11 +334,60 @@ function ensureTrial(){if(!exp.trials.length||curTrial().readings.length&&curTri
 $('bNewExp').onclick=()=>{newExperiment();go('exp')};
 $('bTutExp').onclick=()=>{if(!exp)newExperiment();go('exp')};
 
-/* absorbance from rgb */
-function absOf(rgb,bl,ch){const I=Math.max(rgb[ch],0.5),I0=Math.max((bl||[255,255,255])[ch],1);return -Math.log10(I/I0)}
-function autoChannel(trials){ // channel with largest absorbance range across data
-  let best=0,bv=-1;for(let c=0;c<3;c++){let mx=0;trials.forEach(t=>t.readings.forEach(r=>{const a=Math.abs(absOf(r.rgb,t.blank,c));if(a>mx)mx=a}));if(mx>bv){bv=mx;best=c}}return best}
-function chanFor(sel,trials){return sel==='auto'?autoChannel(trials):+sel}
+/* ---------- colour model: HSL ---------- */
+function hslOf(c){const[r,g,b]=c.map(v=>v/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,l=(mx+mn)/2;
+  let h=0,s=0;if(d>1e-9){s=d/(1-Math.abs(2*l-1));h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}
+  return[h,Math.min(100,s*100),l*100]}
+function nearHue(h,ref){while(h-ref>180)h-=360;while(h-ref<-180)h+=360;return h}
+function trialStart(t){return t.blank||(t.readings[0]&&t.readings[0].rgb)||null}           // Blank = starting colour of the trial
+function startVal(t,c){const st=trialStart(t);return st?hslOf(st)[c]:null}
+function endVal(t,c){const e=exp&&exp.end;if(!e)return null;let v=hslOf(e)[c];if(c===0)v=nearHue(v,startVal(t,c));return v}
+function compSeries(t,c){ // [time, value]; hue is unwrapped continuously from the Blank so 350 -> 10 counts as +20
+  const st=trialStart(t);if(!st)return[];let prev=hslOf(st)[0];
+  return t.readings.map(r=>{let v=hslOf(r.rgb)[c];if(c===0){v=nearHue(v,prev);prev=v}return[r.t,v]})}
+function autoComp(trials){let best=1,bv=-1;
+  if(exp&&exp.cal&&exp.cal.length>=3){ // calibrated: the component whose curve best returns each trial's typed [A]0 from its Blank colour
+    let cb=-1,cv=Infinity;for(let c=0;c<3;c++){const P=calPts(c);if(!P)continue;
+      const chk=trials.filter(t=>t.A>0&&trialStart(t));let err;
+      if(chk.length){err=chk.reduce((s,t)=>{const y=trialPts(Object.assign({},t,{readings:[{t:0,rgb:trialStart(t)}]}),c,'cal')[0][1];return s+Math.abs(y-t.A)/t.A},0)/chk.length}
+      else err=0;
+      {const L=linreg(P);err+=0.5*(L?1-L.r2:1)} // tie-break: the most even (linear) calibration
+      if(err<cv){cv=err;cb=c}}if(cb>=0)return cb}
+  for(let c=0;c<3;c++){let sum=0;trials.forEach(t=>{const s0=startVal(t,c);if(s0==null)return;const e=endVal(t,c);let d;
+      if(e!=null)d=Math.abs(e-s0);else{const P=compSeries(t,c);d=P.length?Math.abs(P[P.length-1][1]-s0):0}sum+=d/SCALE[c]});
+    if(sum>bv){bv=sum;best=c}}return best}
+function compFor(sel,trials){return sel==='auto'?autoComp(trials):+sel}
+function useConc(trials,c){return !!(exp&&exp.end)&&trials.length>0&&trials.every(t=>{const s=startVal(t,c),e=endVal(t,c);return s!=null&&t.A>0&&Math.abs(s-e)>SCALE[c]*0.02})}
+// With an End colour: [A](t) = [A]0 (X - Xend)/(Xblank - Xend). Without: change from the Blank, X - Xblank.
+function trialPts(t,c,mode){const P=compSeries(t,c);
+  if(mode==='cal'){const C=calPts(c);let sh=0;if(c===0&&P.length){const mid=(C[0][1]+C[C.length-1][1])/2;sh=360*Math.round((mid-P[0][1])/360)}
+    return P.map(([x,v])=>[x,calConc(C,v+sh)])}
+  const s=startVal(t,c),e=endVal(t,c);
+  return mode==='conc'?P.map(([x,v])=>[x,t.A*(v-e)/(s-e)]):P.map(([x,v])=>[x,v-s])}
+function calPts(c){ // standards sorted by concentration -> [[conc, value]]; must be monotonic in this component
+  const S=(exp&&exp.cal||[]).slice().sort((a,b)=>a.c-b.c);if(S.length<3)return null;
+  let prev=null;const P=S.map(x=>{let v=hslOf(x.rgb)[c];if(c===0&&prev!=null)v=nearHue(v,prev);prev=v;return[x.c,v]});
+  const d=P.slice(1).map((q,i)=>q[1]-P[i][1]);
+  if(!(d.every(x=>x>0)||d.every(x=>x<0))||Math.abs(P[P.length-1][1]-P[0][1])<SCALE[c]*0.03)return null;return P}
+function pchip(P){ // monotone cubic (Fritsch-Carlson) through the standards, returns value(conc)
+  const n=P.length,x=P.map(p=>p[0]),y=P.map(p=>p[1]),h=[],d=[],m=new Array(n);
+  for(let i=0;i<n-1;i++){h[i]=x[i+1]-x[i];d[i]=(y[i+1]-y[i])/h[i]}
+  m[0]=d[0];m[n-1]=d[n-2];for(let i=1;i<n-1;i++)m[i]=d[i-1]*d[i]<=0?0:(w1=>(w2=>(w1+w2)/(w1/d[i-1]+w2/d[i]))(h[i-1]+2*h[i]))(2*h[i-1]+h[i]);
+  return c=>{if(c<=x[0])return y[0]+m[0]*(c-x[0]);if(c>=x[n-1])return y[n-1]+m[n-1]*(c-x[n-1]);
+    let i=0;while(c>x[i+1])i++;const t=(c-x[i])/h[i],t2=t*t,t3=t2*t;
+    return(2*t3-3*t2+1)*y[i]+(t3-2*t2+t)*h[i]*m[i]+(-2*t3+3*t2)*y[i+1]+(t3-t2)*h[i]*m[i+1]}}
+const calCache={};
+function calConc(P,v){ // inverse of the smooth standard curve by dense lookup; extrapolates linearly past the ends
+  const key=JSON.stringify(P);let G=calCache[key];
+  if(!G){const f=pchip(P),c0=P[0][0],c1=P[P.length-1][0];G=[];for(let i=0;i<=2000;i++){const c=c0+(c1-c0)*i/2000;G.push([c,f(c)])}calCache[key]=G}
+  const inc=G[G.length-1][1]>G[0][1],n=G.length;
+  const lin=(a,b)=>a[0]+(v-a[1])*(b[0]-a[0])/(b[1]-a[1]);
+  if(inc?v<=G[0][1]:v>=G[0][1])return Math.max(0,lin(G[0],G[1]));
+  if(inc?v>=G[n-1][1]:v<=G[n-1][1])return lin(G[n-2],G[n-1]);
+  let lo=0,hi=n-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(inc?G[mid][1]<v:G[mid][1]>v)lo=mid;else hi=mid}
+  return Math.max(0,lin(G[lo],G[hi]))}
+function modeFor(trials,c){return calPts(c)?'cal':useConc(trials,c)?'conc':'raw'}
+function hslText(c){const h=hslOf(c);return 'H '+h[0].toFixed(0)+'°  S '+h[1].toFixed(1)+'%  L '+h[2].toFixed(1)+'%'}
 
 /* ---------- camera / video / demo sources ---------- */
 const vid=$('vid'),ov=$('ov'),dv=$('demoView');
@@ -354,7 +412,7 @@ async function lockExposure(){ // keep the camera from re-adjusting brightness d
 function mode(){return settings.source}
 async function enterExp(){
   if(!exp)newExperiment();
-  const t=ensureTrial();updateTrialUI();
+  const t=ensureTrial();updateTrialUI();renderStd();
   $('roiSize').value=settings.roi;
   const m=mode();
   vid.style.display=m==='demo'?'none':'block';dv.style.display=m==='demo'?'block':'none';
@@ -368,19 +426,19 @@ $('bLoadVid').onclick=()=>$('vidFile').click();
 $('vidFile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(vidURL)URL.revokeObjectURL(vidURL);vidURL=URL.createObjectURL(f);
   vid.srcObject=null;vid.src=vidURL;vid.load();vid.onloadeddata=()=>{vid.currentTime=0;toast('Video loaded ('+vid.duration.toFixed(0)+' s). Place the target, Zero on a frame of water, then Start.')}};
 
-/* demo: simulated blue dye + bleach, rate = k[dye][OCl-]^1 (pseudo-first order in dye) */
-function initDemo(){const t=curTrial();const A=+$('inA').value||0.1,B=+$('inB').value||0.2;
-  demoState={A,B,abs0:Math.min(1.5,5*A),k:0.05*B,start:null};}
-function demoRGB(tsec){const s=demoState;const a=s.start==null?s.abs0:s.abs0*Math.exp(-s.k*tsec);
-  const tr=Math.pow(10,-a); // transmitted fraction in red channel for blue dye
-  const n=()=>(Math.random()-.5)*0.8;
-  return [Math.max(0,235*tr+n()),Math.max(0,225*Math.pow(10,-a*.35)+n()),Math.max(0,240*Math.pow(10,-a*.05)+n())]}
-let demoBlankMode=false;
+/* demo: simulated blue dye + bleach over white or red paper, rate = k[dye][OCl-] */
+function demoPaper(){return settings.paper==='red'?[214,46,58]:[236,232,240]}
+function initDemo(){const A=+$('inA').value||0.1,B=+$('inB').value||0.2;
+  demoState={A,B,abs0:2.5*A,k:0.05*B,start:null};}
+function demoRGB(tsec,clear){const s=demoState;const a=clear?0:(s.start==null?s.abs0:s.abs0*Math.exp(-s.k*tsec));
+  const T=[1,.35,.05].map(e=>Math.pow(10,-a*e)),p=demoPaper(),n=()=>(Math.random()-.5)*0.8;  // blue dye absorbs red light most
+  return p.map((v,i)=>Math.max(0,Math.min(255,v*T[i]+n())))}
+let demoEndMode=false;
 function drawDemo(){const ctx=dv.getContext('2d');const w=dv.width=dv.clientWidth*devicePixelRatio,h=dv.height=dv.clientHeight*devicePixelRatio;
-  ctx.fillStyle='#eef1f6';ctx.fillRect(0,0,w,h);
+  ctx.fillStyle=`rgb(${demoPaper()})`;ctx.fillRect(0,0,w,h);
   const tsec=demoState&&demoState.start!=null?(performance.now()-demoState.start)/1000:0;
-  const c=demoBlankMode?[236,226,240]:demoRGB(tsec);
-  const rg=ctx.createRadialGradient(w/2,h/2,10,w/2,h/2,h*.48);rg.addColorStop(0,`rgb(${c.map(v=>v|0)})`);rg.addColorStop(.92,`rgb(${c.map(v=>(v*.85)|0)})`);rg.addColorStop(1,'#b9bfcc');
+  const c=demoRGB(tsec,demoEndMode);
+  const rg=ctx.createRadialGradient(w/2,h/2,10,w/2,h/2,h*.48);rg.addColorStop(0,`rgb(${c.map(v=>v|0)})`);rg.addColorStop(.9,`rgb(${c.map(v=>v|0)})`);rg.addColorStop(1,`rgb(${demoPaper().map(v=>(v*.8)|0)})`);
   ctx.fillStyle=rg;ctx.beginPath();ctx.arc(w/2,h/2,h*.47,0,7);ctx.fill();}
 
 function drawOverlay(){const w=ov.width=ov.clientWidth*devicePixelRatio,h=ov.height=ov.clientHeight*devicePixelRatio;const ctx=ov.getContext('2d');
@@ -401,8 +459,16 @@ function sampleNow(){ // mean RGB inside the target circle
   return [R/n,G/n,B/n]}
 function drawLoop(){if(current!=='exp'&&!running)return;
   if(mode()==='demo')drawDemo();drawOverlay();
-  const c=sampleNow();if(c){$('liveRGB').textContent='RGB '+c.map(v=>v.toFixed(0)).join(' / ');$('sw').style.background=`rgb(${c.map(v=>v|0)})`;$('hHue').textContent='Hue '+hueOf(c).toFixed(0)+'\u00b0';$('hInt').textContent='Intensity '+intensityOf(c).toFixed(1)+'%';
-    const t=curTrial();const ch=chanFor(settings.channel,[t]);const bl=t.blank||blank;$('hAbs').textContent=(bl?'A('+CH[ch][0]+') = '+absOf(c,bl,ch).toFixed(3):'Zero first')}
+  const c=sampleNow();if(c){$('liveRGB').textContent='RGB '+c.map(v=>v.toFixed(0)).join(' / ');$('sw').style.background=`rgb(${c.map(v=>v|0)})`;
+    $('hHSL').textContent=hslText(c);
+    const t=curTrial();const st=t.blank||(t.readings[0]&&t.readings[0].rgb);
+    if(!st){$('hProg').textContent=exp.end?'Press Blank':'Press End, then Blank';$('hMeas').textContent='Measuring '+(settings.measure==='auto'?'Auto':COMP[+settings.measure])}
+    else{const tmp={blank:st,readings:[{t:0,rgb:c}],A:t.A||+$('inA').value};const cc=compFor(settings.measure,[tmp]);
+      let v=hslOf(c)[cc];const s0=hslOf(st)[cc];if(cc===0)v=nearHue(v,s0);
+      const e=exp.end?endVal(tmp,cc):null;const C=calPts(cc);
+      if(C){let sh=0;if(cc===0){const mid=(C[0][1]+C[C.length-1][1])/2;v=nearHue(v,mid)}$('hProg').textContent='[A] = '+fmt(calConc(C,v),3)+' M';$('hMeas').textContent='Measuring '+COMP[cc];drawLoop.h=requestAnimationFrame(drawLoop);return}
+      $('hProg').textContent=(e!=null&&Math.abs(s0-e)>SCALE[cc]*0.02)?'Reacted '+(100*(v-s0)/(e-s0)).toFixed(1)+'%':'Δ'+COMP[cc][0]+' '+(v-s0>=0?'+':'')+(v-s0).toFixed(1)+CU[cc];
+      $('hMeas').textContent='Measuring '+COMP[cc]}}
   drawLoop.h=requestAnimationFrame(drawLoop)}
 ov.addEventListener('pointerdown',e=>{const b=ov.getBoundingClientRect();roi={x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height}});
 ov.addEventListener('pointermove',e=>{if(e.buttons!==1)return;const b=ov.getBoundingClientRect();roi={x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height}});
@@ -412,22 +478,33 @@ function setStatus(s){['stReady','stRun','stDone'].forEach(id=>$(id).classList.r
 function updateTrialUI(){const t=curTrial();$('trialChip').textContent='Trial '+t.n;$('hTrial').textContent='TRIAL '+t.n;
   if(t.A!=null)$('inA').value=t.A;if(t.B!=null)$('inB').value=t.B;
   setStatus(t.done?'done':running?'run':'ready');$('hTime').textContent=(t.readings.length?t.readings[t.readings.length-1].t.toFixed(0):0)+' secs';
-  $('bStart').disabled=running||t.done;$('bStop').disabled=!running;$('bZero').disabled=running;drawLiveChart()}
+  $('bStart').disabled=running||t.done;$('bStop').disabled=!running;$('bBlank').disabled=running||t.done;$('bEnd').disabled=running;drawLiveChart()}
 
-$('bZero').onclick=async()=>{
-  if(mode()==='demo'){demoBlankMode=true;await new Promise(r=>setTimeout(r,250))}
-  const reads=[];for(let i=0;i<6;i++){const c=sampleNow();if(c)reads.push(c);await new Promise(r=>setTimeout(r,80))}
-  if(mode()==='demo')demoBlankMode=false;
-  if(!reads.length){toast('No picture yet. Check the camera or video.');return}
-  blank=[0,1,2].map(i=>reads.reduce((s,r)=>s+r[i],0)/reads.length);curTrial().blank=blank.slice();
+async function grabColour(){const reads=[];for(let i=0;i<6;i++){const c=sampleNow();if(c)reads.push(c);await new Promise(r=>setTimeout(r,80))}
+  if(!reads.length){toast('No picture yet. Check the camera or video.');return null}
+  return [0,1,2].map(i=>+(reads.reduce((s,r)=>s+r[i],0)/reads.length).toFixed(2))}
+$('bBlank').onclick=async()=>{const t=curTrial();if(running||t.done){toast('Blank is taken before Start');return}
+  if(mode()==='demo'){t.A=+$('inA').value;initDemo()}
+  const c=await grabColour();if(!c)return;t.blank=c;
   if(mode()==='camera')lockExposure();
-  beep(660);toast('Zero set: I₀ = '+blank.map(v=>v.toFixed(0)).join(' / '))};
+  beep(660);toast('Blank (start colour): '+hslText(c))};
+function renderStd(){const L=(exp&&exp.cal||[]).slice().sort((a,b)=>a.c-b.c);
+  $('stdList').innerHTML=L.length?L.map(x=>`<b>${fmt(x.c,4)} M</b>: ${hslText(x.rgb)}`).join('<br>')+(L.length<3?'<br>Read at least 3 standards.':''):'No standards yet. Read 3 or more (include 0 M = water) to convert colour to [A].'}
+$('bStd').onclick=async()=>{if(running){toast('Read standards before or after a run');return}const cv=+$('inStd').value;
+  if(!($('inStd').value!=='' && cv>=0)){toast('Type the standard concentration first');return}
+  if(mode()==='demo'){demoState={A:cv,B:0,abs0:2.5*cv,k:0,start:null};await new Promise(r=>setTimeout(r,200))}
+  const c=await grabColour();if(!c)return;exp.cal=(exp.cal||[]).filter(x=>x.c!==cv);exp.cal.push({c:cv,rgb:c});persist();renderStd();
+  if(mode()==='demo')initDemo();beep(700);toast('Standard '+cv+' M read')};
+$('bStdClear').onclick=()=>{if(!exp)return;exp.cal=[];persist();renderStd()};
+$('bEnd').onclick=async()=>{if(running){toast('Take the End colour before or after a run');return}
+  if(mode()==='demo'){demoEndMode=true;await new Promise(r=>setTimeout(r,250))}
+  const c=await grabColour();if(mode()==='demo')demoEndMode=false;if(!c)return;
+  exp.end=c;persist();beep(760);toast('End colour (dye gone): '+hslText(c))};
 
 $('bStart').onclick=async()=>{
   const t=curTrial();if(t.done)return;
   t.A=+$('inA').value;t.B=+$('inB').value;
   if(!(t.A>0)||!(t.B>0)){toast('Enter [A] and [B] for this trial');return}
-  if(!t.blank){if(blank)t.blank=blank.slice();else{t.blank=[255,255,255];toast('No Zero taken: using white (255) as I₀')}}
   t.readings=[];t.source=mode();t.interval=settings.interval;
   if(mode()==='video'){if(!vidURL){toast('Choose a video first');return}return runVideo(t)}
   if(mode()==='demo'){initDemo();demoState.start=performance.now()}
@@ -463,8 +540,8 @@ function finishRun(){
 $('bStop').onclick=finishRun;
 $('bNewTrial').onclick=()=>{if(running){toast('Stop the run first');return}
   const t=curTrial();if(!t.readings.length){toast('Run this trial first');return}
-  exp.trials.push({n:exp.trials.length+1,A:null,B:null,blank:blank?blank.slice():null,readings:[],done:false});
-  updateTrialUI();if(mode()==='demo')initDemo();toast('Trial '+curTrial().n+': change one concentration, then Start')};
+  exp.trials.push({n:exp.trials.length+1,A:null,B:null,blank:null,readings:[],done:false});
+  updateTrialUI();if(mode()==='demo')initDemo();toast('Trial '+curTrial().n+': change one concentration, add the dye, press Blank, then Start')};
 $('bAnTrial').onclick=()=>{go('exp');setTimeout(()=>$('bNewTrial').click(),50)};
 $('bAnalyze').onclick=()=>{if(!exp||!exp.trials.some(t=>t.readings.length>1)){toast('Run at least one trial first');return}if(running)finishRun();go('analyze')};
 $('bExpHome').onclick=()=>{if(running)finishRun();go('home')};
@@ -496,30 +573,33 @@ function drawChart(cv,series,opt={}){
   if(series.length>1||opt.legend){let lx=L;const ly=H-4*dpr;ctx.textAlign='left';series.forEach((s,i)=>{ctx.fillStyle=s.color||COLORS[i%COLORS.length];ctx.fillRect(lx,ly-7*dpr,14*dpr,3*dpr);
     ctx.fillStyle=fg;ctx.fillText(s.name,lx+18*dpr,ly-2*dpr);lx+=ctx.measureText(s.name).width+34*dpr})}
 }
-function seriesFor(trials,ch,withFit){return trials.filter(t=>t.readings.length).map((t,i)=>{
-  const pts=t.readings.map(r=>[r.t,absOf(r.rgb,t.blank,ch)]);const s={name:'Trial '+t.n,pts,color:COLORS[(t.n-1)%COLORS.length]};
-  if(withFit){const a=analyzeTrial(t,ch);if(a.fitLine)s.fit=a.fitLine}return s})}
-function drawLiveChart(){if(!exp)return;const ch=chanFor(settings.channel,exp.trials);drawChart($('liveChart'),seriesFor(exp.trials,ch,false),{ylab:'A ('+CH[ch]+')'})}
+function seriesFor(trials,c,mode,withFit){return trials.filter(t=>t.readings.length).map(t=>{
+  const s={name:'Trial '+t.n,pts:trialPts(t,c,mode),color:COLORS[(t.n-1)%COLORS.length]};
+  if(withFit){const a=analyzeTrial(t,c,mode);if(a.fitLine)s.fit=a.fitLine}return s})}
+function yLabel(c,mode){return mode!=='raw'?'[A] remaining (mol/L)':'Change in '+COMP[c]+' ('+CU[c]+')'}
+function drawLiveChart(){if(!exp)return;const tr=exp.trials.filter(t=>t.readings.length);const c=compFor(settings.measure,tr);
+  drawChart($('liveChart'),tr.map(t=>({name:'Trial '+t.n,pts:compSeries(t,c),color:COLORS[(t.n-1)%COLORS.length]})),{ylab:COMP[c]+' ('+CU[c]+')'})}
 
 /* ---------- analysis ---------- */
 function linreg(P){const n=P.length;if(n<2)return null;let sx=0,sy=0,sxx=0,sxy=0,syy=0;P.forEach(([x,y])=>{sx+=x;sy+=y;sxx+=x*x;sxy+=x*y;syy+=y*y});
   const d=n*sxx-sx*sx;if(!d)return null;const m=(n*sxy-sx*sy)/d,b=(sy-m*sx)/n;const ssr=P.reduce((s,[x,y])=>s+(y-(m*x+b))**2,0),sst=syy-sy*sy/n;
   return{m,b,r2:sst>0?1-ssr/sst:1,n}}
-function analyzeTrial(t,ch){
-  const P=t.readings.map(r=>[r.t,absOf(r.rgb,t.blank,ch)]);if(P.length<2)return{};
+function analyzeTrial(t,c,mode){const conc=mode!=='raw';
+  const P=trialPts(t,c,mode);if(P.length<2)return{};
   const T=P[P.length-1][0];let init=P.filter(p=>p[0]<=Math.max(T*0.2,P[Math.min(3,P.length-1)][0]));if(init.length<3)init=P.slice(0,Math.min(3,P.length));
   const lr=linreg(init);if(!lr)return{};
   // slope at t0 from a quadratic fit over the first 30% (corrects for curvature); falls back to the line
   let win=P.filter(p=>p[0]<=P[0][0]+0.3*(T-P[0][0]));if(win.length<5)win=P.slice(0,Math.min(5,P.length));
   const q=win.length>=5?quadfit(win):null;
   if(q&&isFinite(q.s0)){lr.m=q.s0;lr.b=q.a0;lr.r2=q.r2;init=win}
-  const eps=settings.eps>0?settings.eps:0;
-  const rateAbs=Math.abs(lr.m),rate=eps?rateAbs/eps:rateAbs;
-  const pos=P.filter(p=>p[1]>0.01);
-  const z=linreg(pos),f=linreg(pos.map(p=>[p[0],Math.log(p[1])])),s=linreg(pos.map(p=>[p[0],1/(eps?p[1]/eps:p[1])]));
-  const fits=[{order:0,lr:z,k:z&&(eps?-z.m/eps:-z.m)},{order:1,lr:f,k:f&&-f.m},{order:2,lr:s,k:s&&s.m}].filter(o=>o.lr);
-  const best=fits.reduce((a,b)=>(b.lr.r2>a.lr.r2?b:a),fits[0]);
-  return{rate,rateAbs,dir:lr.m<0?'decrease':'increase',r2init:lr.r2,fits,best,A0:P[0][1],
+  const rate=Math.abs(lr.m);
+  const raw=compSeries(t,c);const dir=raw.length>1&&raw[raw.length-1][1]<raw[0][1]?'falls':'rises';
+  let fits=[],best=null;
+  if(conc){const pos=P.filter(p=>p[1]>Math.max(P[0][1],1e-12)*0.02);
+    const z=linreg(pos),f=linreg(pos.map(p=>[p[0],Math.log(p[1])])),s=linreg(pos.map(p=>[p[0],1/p[1]]));
+    fits=[{order:0,lr:z,k:z&&-z.m},{order:1,lr:f,k:f&&-f.m},{order:2,lr:s,k:s&&s.m}].filter(o=>o.lr);
+    best=fits.length?fits.reduce((a,b)=>(b.lr.r2>a.lr.r2?b:a),fits[0]):null}
+  return{rate,dir,r2init:lr.r2,fits,best,
     fitLine:[[init[0][0],lr.m*init[0][0]+lr.b],[init[init.length-1][0],lr.m*init[init.length-1][0]+lr.b]]}}
 function quadfit(P){ // y = a0 + a1 x + a2 x^2 about x0, returns slope and intercept at x0
   const x0=P[0][0];let S=[0,0,0,0,0],Ty=[0,0,0];P.forEach(([x,y])=>{const u=x-x0;let p=1;for(let k=0;k<5;k++){S[k]+=p;if(k<3)Ty[k]+=p*y;p*=u}});
@@ -529,8 +609,6 @@ function quadfit(P){ // y = a0 + a1 x + a2 x^2 about x0, returns slope and inter
   const a=[M[0][3]/M[0][0],M[1][3]/M[1][1],M[2][3]/M[2][2]];
   const my=P.reduce((t,p)=>t+p[1],0)/P.length;let ssr=0,sst=0;P.forEach(([x,y])=>{const u=x-x0;ssr+=(y-(a[0]+a[1]*u+a[2]*u*u))**2;sst+=(y-my)**2});
   return{a0:a[0]-a[1]*x0,s0:a[1],r2:sst>0?1-ssr/sst:1,x0}}
-function hueOf(c){const[r,g,b]=c.map(v=>v/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(!d)return 0;let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;return h<0?h+360:h}
-function intensityOf(c){return (c[0]+c[1]+c[2])/3/255*100}
 function fmt(v,d=3){if(v==null||!isFinite(v))return'–';const a=Math.abs(v);if(a!==0&&(a<1e-3||a>=1e5))return v.toExponential(2);return(+v.toFixed(d)).toString()}
 function orders(rows){ // method of initial rates
   const res={A:[],B:[]};
@@ -548,19 +626,22 @@ function orders(rows){ // method of initial rates
 let lastAnalysis=null;
 function renderAnalysis(){
   if(!exp)return;
-  const sel=$('anChannel').value;const trials=exp.trials.filter(t=>t.readings.length>1);const ch=chanFor(sel,trials);
-  drawChart($('anChart'),seriesFor(trials,ch,true),{ylab:'Absorbance ('+CH[ch]+' channel)',legend:true});
-  const unit=settings.eps>0?'M/s':'A/s';
-  const rows=trials.map(t=>Object.assign({n:t.n,A:t.A,B:t.B},analyzeTrial(t,ch)));
+  const sel=$('anChannel').value;const trials=exp.trials.filter(t=>t.readings.length>1);const ch=compFor(sel,trials);const mode=modeFor(trials,ch),conc=mode!=='raw';
+  $('anTitle').textContent=conc?'[A] remaining vs time':'Change in '+COMP[ch]+' vs time';
+  drawChart($('anChart'),seriesFor(trials,ch,mode,true),{ylab:yLabel(ch,mode),legend:true});
+  const unit=conc?'M/s':CU[ch]+'/s';
+  const rows=trials.map(t=>Object.assign({n:t.n,A:t.A,B:t.B},analyzeTrial(t,ch,mode)));
   $('tRates').innerHTML='<table><tr><th>Trial</th><th>Rate ('+unit+')</th><th>[A]</th><th>[B]</th><th>R²</th></tr>'+
     rows.map(r=>`<tr><td>Trial ${r.n}</td><td>${fmt(r.rate,4)}</td><td>${fmt(r.A)}</td><td>${fmt(r.B)}</td><td>${fmt(r.r2init,3)}</td></tr>`).join('')+'</table>'+
-    '<p class="hint" style="margin:8px 0 0">Initial rate = |slope| of absorbance at t = 0, from a quadratic fit over the first 30% of each run (dashed tangent lines on the graph). R\u00b2 is for that fit. Channel: '+CH[ch]+'.</p>';
+    '<p class="hint" style="margin:8px 0 0">Measured: <b>'+COMP[ch]+'</b> ('+[...new Set(rows.map(r=>r.dir))].join(' / ')+' during the run). '+
+    (mode==='cal'?'Converted to [A] with the calibration curve ('+exp.cal.length+' standards). ':mode==='conc'?'Converted to [A] by straight-line scaling between each trial\u2019s Blank and the End colour; this assumes the colour changes in proportion to [A]. For accurate orders in A, read calibration standards. ':'No End colour, so rates are the change in '+COMP[ch]+' per second; orders are still valid, k is in signal units. Take an End colour for mol/L. ')+
+    'Initial rate = |slope| at t = 0 from a quadratic fit over the first 30% of the run (dashed lines).</p>';
   const r1=rows[0];
   $('tRatios').innerHTML=rows.length<2?'<p class="hint">Run a second trial to compare rates.</p>':
     '<table><tr><th>Ratio</th><th>Rate</th><th>[A]</th><th>[B]</th></tr>'+rows.slice(1).map(r=>`<tr><td>${r.n}/${r1.n}</td><td>${fmt(r.rate/r1.rate,2)}</td><td>${fmt(r.A/r1.A,2)}</td><td>${fmt(r.B/r1.B,2)}</td></tr>`).join('')+'</table>';
-  const o=orders(rows);lastAnalysis={rows,o,ch,unit};
+  const o=orders(rows);lastAnalysis={rows,o,ch,unit,conc,mode};
   const det=(l,lab)=>l.length?l.map(x=>`Trials ${x.p[0]} &amp; ${x.p[1]}: ${fmt(x.v,2)}`).join('<br>'):`Needs two trials with the same [${lab==='A'?'B':'A'}] and different [${lab}].`;
-  let kUnits='';if(o.mr!=null&&o.nr!=null){const tot=o.mr+o.nr;kUnits=settings.eps>0?`M<sup>${fmt(1-tot,1)}</sup> s<sup>−1</sup>`:`A s<sup>−1</sup> M<sup>${fmt(-tot,1)}</sup>`}
+  let kUnits='';if(o.mr!=null&&o.nr!=null){const tot=o.mr+o.nr;kUnits=conc?`M<sup>${fmt(1-tot,1)}</sup> s<sup>−1</sup>`:`${CU[ch]} s<sup>−1</sup> M<sup>${fmt(-tot,1)}</sup>`}
   $('tOrders').innerHTML=`<table>
    <tr><td>Order with respect to A</td><td class="big-num">${o.mr==null?'–':fmt(o.mr,0)} <span class="hint">(raw ${fmt(o.m,2)})</span></td></tr><tr><td colspan="2" class="hint" style="text-align:left">${det(o.res.A,'A')}</td></tr>
    <tr><td>Order with respect to B</td><td class="big-num">${o.nr==null?'–':fmt(o.nr,0)} <span class="hint">(raw ${fmt(o.n,2)})</span></td></tr><tr><td colspan="2" class="hint" style="text-align:left">${det(o.res.B,'B')}</td></tr>
@@ -569,9 +650,10 @@ function renderAnalysis(){
    <tr><td>Rate constant k</td><td class="big-num">${o.k==null?'–':fmt(o.k,4)}</td></tr>
    ${o.k!=null?`<tr><td colspan="2" class="hint" style="text-align:right">${kUnits}${o.ksd!=null?' &nbsp; (SD '+fmt(o.ksd,3)+', n = '+rows.length+')':''}</td></tr>`:''}
   </table><p class="hint" style="margin:8px 0 0">Orders come from the method of initial rates, order = ln(rate ratio) / ln(concentration ratio), rounded to the nearest whole number (raw values listed under each order). k is the mean of rate / ([A]<sup>m</sup>[B]<sup>n</sup>) over all trials.</p>`;
-  $('tFits').innerHTML='<table><tr><th>Trial</th><th>0th R²</th><th>1st R²</th><th>2nd R²</th><th>Best</th><th>k<sub>obs</sub></th></tr>'+
+  $('tFits').innerHTML=!conc?'<p class="hint">Read calibration standards (or take an End colour) to convert colour to [A] and fit the integrated rate laws.</p>':
+    '<table><tr><th>Trial</th><th>0th R²</th><th>1st R²</th><th>2nd R²</th><th>Best</th><th>k<sub>obs</sub></th></tr>'+
     rows.map(r=>{const g=o2=>{const f=(r.fits||[]).find(x=>x.order===o2);return f?fmt(f.lr.r2,3):'–'};return `<tr><td>Trial ${r.n}</td><td>${g(0)}</td><td>${g(1)}</td><td>${g(2)}</td><td>${r.best?r.best.order:'–'}</td><td>${r.best?fmt(r.best.k,4):'–'}</td></tr>`}).join('')+'</table>'+
-    '<p class="hint" style="margin:8px 0 0">Linear fits of A vs t (zero order), ln A vs t (first order, k<sub>obs</sub> in s<sup>−1</sup>) and 1/A vs t (second order). The highest R² shows the order in the monitored dye; with excess bleach, k<sub>obs</sub> is the pseudo-first-order constant.</p>';
+    '<p class="hint" style="margin:8px 0 0">Linear fits of [A] vs t (zero order), ln[A] vs t (first order, k<sub>obs</sub> in s<sup>−1</sup>) and 1/[A] vs t (second order). The highest R² shows the order in the dye; with excess bleach, k<sub>obs</sub> is the pseudo-first-order constant.</p>';
 }
 $('anChannel').onchange=renderAnalysis;
 
@@ -588,18 +670,22 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 
 /* ---------- export ---------- */
 function fileBase(){return (exp.name||'kinetica').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')}
-function buildCSV(){const a=lastAnalysis||(renderAnalysis(),lastAnalysis);const L=[];
-  L.push('Kinetica experiment,'+JSON.stringify(exp.name));L.push('Date,'+exp.created);L.push('Analysis channel,'+CH[a.ch]);L.push('');
-  L.push('Trial,[A] (M),[B] (M),Initial rate ('+a.unit+'),R2 initial,Best integrated order,kobs');
-  a.rows.forEach(r=>L.push([r.n,r.A,r.B,r.rate,r.r2init,r.best?r.best.order:'',r.best?r.best.k:''].join(',')));
+function buildCSV(){const a=lastAnalysis||(renderAnalysis(),lastAnalysis);const L=[];const c=a.ch;
+  L.push('Kinetica experiment,'+JSON.stringify(exp.name));L.push('Date,'+exp.created);L.push('Measured component,'+COMP[c]);
+  L.push('End colour (dye gone) H S L,'+(exp.end?hslOf(exp.end).map(v=>v.toFixed(2)).join(','):'not taken'));
+  L.push('Signal,'+(a.mode==='cal'?'[A] from calibration curve':a.mode==='conc'?'[A] = [A]0 (X - Xend)/(Xblank - Xend)':'change from Blank'));
+  if(exp.cal&&exp.cal.length){L.push('Standard [A] (M),H,S,L');exp.cal.slice().sort((x,y)=>x.c-y.c).forEach(x=>L.push([x.c,...hslOf(x.rgb).map(v=>v.toFixed(2))].join(',')))}L.push('');
+  L.push('Trial,[A]0 (M),[B]0 (M),Blank H,Blank S,Blank L,Initial rate ('+a.unit+'),R2 initial,Direction,Best integrated order,kobs');
+  a.rows.forEach(r=>{const t=exp.trials.find(x=>x.n===r.n),b=hslOf(trialStart(t));L.push([r.n,r.A,r.B,...b.map(v=>v.toFixed(2)),r.rate,r.r2init,r.dir,r.best?r.best.order:'',r.best?r.best.k:''].join(','))});
   L.push('');L.push('Order in A,'+(a.o.mr??''));L.push('Order in B,'+(a.o.nr??''));L.push('Rate constant k,'+(a.o.k??''));L.push('');
-  L.push('Trial,[A] (M),[B] (M),Time (s),R,G,B,Hue (deg),Intensity (%),I0 R,I0 G,I0 B,Abs Red,Abs Green,Abs Blue');
-  exp.trials.forEach(t=>t.readings.forEach(r=>{const bl=t.blank||[255,255,255];L.push([t.n,t.A,t.B,r.t,...r.rgb,hueOf(r.rgb).toFixed(1),intensityOf(r.rgb).toFixed(2),...bl.map(v=>+v.toFixed(2)),...[0,1,2].map(c=>absOf(r.rgb,bl,c).toFixed(4))].join(','))}));
+  L.push('Trial,[A]0 (M),[B]0 (M),Time (s),R,G,B,H (deg),S (%),L (%),'+COMP[c]+' (unwrapped),'+(a.conc?'[A] (M)':'Change from Blank'));
+  exp.trials.filter(t=>t.readings.length).forEach(t=>{const P=compSeries(t,c),Y=trialPts(t,c,a.mode);
+    t.readings.forEach((r,i)=>{const h=hslOf(r.rgb);L.push([t.n,t.A,t.B,r.t,...r.rgb,...h.map(v=>v.toFixed(2)),P[i][1].toFixed(3),Y[i][1].toPrecision(5)].join(','))})});
   return L.join('\n')}
 function chartPNG(){const c=document.createElement('canvas');c.style.width='900px';c.style.height='560px';document.body.appendChild(c);
-  const trials=exp.trials.filter(t=>t.readings.length>1),ch=chanFor($('anChannel').value,trials);
+  const trials=exp.trials.filter(t=>t.readings.length>1),ch=compFor($('anChannel').value,trials),mode=modeFor(trials,ch);
   Object.defineProperty(c,'clientWidth',{value:900});Object.defineProperty(c,'clientHeight',{value:560});
-  drawChart(c,seriesFor(trials,ch,true),{light:true,ylab:'Absorbance ('+CH[ch]+' channel)',legend:true});const u=c.toDataURL('image/png');c.remove();return u}
+  drawChart(c,seriesFor(trials,ch,mode,true),{light:true,ylab:yLabel(ch,mode),legend:true});const u=c.toDataURL('image/png');c.remove();return u}
 function download(name,url){const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove()}
 function dataURLtoBlob(u){const [h,b]=u.split(',');const bin=atob(b);const arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new Blob([arr],{type:h.split(':')[1].split(';')[0]})}
 function syncName(){const n=$('expName').value.trim();if(n&&exp){exp.name=n;persist()}}
@@ -613,26 +699,27 @@ $('bShare').onclick=async()=>{if(!exp)return;syncName();renderAnalysis();const b
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:exp.name,text:'Kinetica results'});}
       else{toast('Sharing files is not supported here; use Save File');}}catch(e){if(e.name!=='AbortError')toast('Share failed: '+e.name)}};
 function buildReport(){const a=lastAnalysis;const img=chartPNG();
-  $('report').innerHTML=`<h1>Kinetica: ${esc(exp.name)}</h1><p>${new Date(exp.created).toLocaleString()} &middot; channel ${CH[a.ch]}</p>
+  $('report').innerHTML=`<h1>Kinetica: ${esc(exp.name)}</h1><p>${new Date(exp.created).toLocaleString()} &middot; measured ${COMP[a.ch]}</p>
    <img src="${img}"><h3>Initial rates</h3>${$('tRates').innerHTML}<h3>Rate ratios</h3>${$('tRatios').innerHTML}<h3>Reaction orders and rate constant</h3>${$('tOrders').innerHTML}<h3>Integrated rate law fits</h3>${$('tFits').innerHTML}`}
 
 /* tutorial play = demo experiment with 3 trials (initial-rates design) */
 $('bDemoTour').onclick=async()=>{
   settings.source='demo';if(settings.duration===0||settings.duration>60)settings.duration=60;if(settings.interval>2)settings.interval=2;lsSet(LS_SET,settings);
   newExperiment();exp.name='Demo: blue dye + bleach';go('exp');
-  toast('Demo: Zero, then three trials run automatically');
+  toast('Demo: End colour, 6 standards, then three trials run automatically');
   const plan=[[0.10,0.20],[0.20,0.20],[0.10,0.40]];
-  await new Promise(r=>setTimeout(r,600));await $('bZero').onclick();
+  await new Promise(r=>setTimeout(r,600));initDemo();await $('bEnd').onclick();
+  for(const sc of [0,0.05,0.1,0.15,0.2,0.25]){$('inStd').value=sc;await $('bStd').onclick()}
   for(let i=0;i<plan.length;i++){
     if(current!=='exp')return;
     if(i>0)$('bNewTrial').click();
     $('inA').value=plan[i][0];$('inB').value=plan[i][1];initDemo();
-    await new Promise(r=>setTimeout(r,500));
+    await new Promise(r=>setTimeout(r,400));await $('bBlank').onclick();
     // fast-forward: simulate readings instantly so the demo takes seconds, not minutes
-    const t=curTrial();t.A=plan[i][0];t.B=plan[i][1];t.blank=blank.slice();t.source='demo';demoState.start=0;
+    const t=curTrial();t.A=plan[i][0];t.B=plan[i][1];t.source='demo';demoState.start=0;
     for(let s=0;s<=settings.duration;s+=settings.interval)t.readings.push({t:s,rgb:demoRGB(s).map(v=>+v.toFixed(2))});
     t.done=true;demoState.start=null;persist();updateTrialUI();beep(520,.2);
-    await new Promise(r=>setTimeout(r,700));
+    await new Promise(r=>setTimeout(r,600));
   }
   go('analyze');
 };
